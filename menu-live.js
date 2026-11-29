@@ -45,6 +45,44 @@
     return (g && (g[lang] || g.en || g.it)) || fallback;
   }
 
+  // ---- Dove inserire ogni voce -------------------------------------------------------------
+  function norm(s) { return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+
+  // Il piatto già presente nel sito, cercato per nome italiano.
+  function findExisting(section, name) {
+    var target = norm(name);
+    var nodes = section.querySelectorAll('.menu-item:not(.live-item)');
+    for (var i = 0; i < nodes.length; i++) {
+      var h = nodes[i].querySelector('.item-name');
+      if (h && norm(h.getAttribute('data-it') || h.textContent) === target) return nodes[i];
+    }
+    return null;
+  }
+
+  // I prodotti arrivano già nell'ordine scelto nel portale: quelli agganciati allo stesso piatto
+  // (o messi "in cima") si dispongono uno dopo l'altro, senza scavalcarsi.
+  function insertItem(section, item, p, state) {
+    var anchorable = !section.querySelector('.wine-list'); // la sezione dei vini ha un'altra struttura: sempre in fondo
+    var anchor = anchorable && p.anchor ? findExisting(section, p.anchor) : null;
+    if (anchorable && p.placeMode === 'start') {
+      if (state.start) { state.start.parentNode.insertBefore(item, state.start.nextSibling); }
+      else {
+        var first = section.querySelector('.menu-item:not(.live-item)');
+        if (first) first.parentNode.insertBefore(item, first); else section.appendChild(item);
+      }
+      state.start = item;
+    } else if (anchor && p.placeMode === 'before') {
+      anchor.parentNode.insertBefore(item, anchor);
+    } else if (anchor && p.placeMode === 'after') {
+      var key = norm(p.anchor);
+      var prev = state.after[key] || anchor;
+      prev.parentNode.insertBefore(item, prev.nextSibling);
+      state.after[key] = item;
+    } else {
+      section.appendChild(item); // in fondo alla sezione
+    }
+  }
+
   function makeItem(p) {
     var it = p.name;
     var tr = p.translations || {};
@@ -105,11 +143,14 @@
     if (!feed || !feed.categories) return;
     labels = feed.labels || {};
     var added = 0;
+    var states = {};
 
     feed.categories.forEach(function (cat) {
       var section = cat.siteSection && document.getElementById(cat.siteSection);
       if (!section || !section.classList.contains('menu-section')) return;
       var fresh = [];
+      // punti di inserimento condivisi fra tutte le categorie che finiscono nella stessa sezione
+      var state = states[cat.siteSection] || (states[cat.siteSection] = { start: null, after: {} });
 
       cat.products.forEach(function (p) {
         if (document.querySelector('[data-live-id="' + p.id + '"]')) return;
@@ -123,16 +164,16 @@
         }
         var item = makeItem(p);
         if (p.allergensConfirmed === false) item.setAttribute('data-ask-staff', '1');
-        section.appendChild(item);
+        insertItem(section, item, p, state);
         fresh.push(item);
         added++;
       });
 
       if (fresh.length) {
-        // L'ultima voce di una sezione non ha il bordo: lo spostiamo sull'ultima voce aggiunta.
+        // Solo l'ultima voce della sezione non ha il bordo: lo rimettiamo sull'ultima voce, qualunque sia.
         var all = section.querySelectorAll('.menu-item');
         Array.prototype.forEach.call(all, function (m) { m.classList.remove('no-border'); });
-        fresh[fresh.length - 1].classList.add('no-border');
+        if (all.length) all[all.length - 1].classList.add('no-border');
       }
     });
 
