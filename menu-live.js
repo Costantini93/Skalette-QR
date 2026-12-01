@@ -1,7 +1,7 @@
 /* Menu live
  * Aggiunge al menu i prodotti inseriti dal portale di gestione con la spunta "menu QR".
- * Il menu già scritto in questa pagina NON viene toccato: i prodotti nuovi si aggiungono in fondo
- * alla sezione indicata dal portale. Se il portale non risponde, il menu resta com'è.
+ * Dei piatti già scritti in questa pagina, il portale può toglierne alcuni dal menu (hiddenSiteDishes)
+ * e dà il prezzo che hanno in cassa (siteDishPrices). Se il portale non risponde, il menu resta com'è.
  */
 (function () {
   'use strict';
@@ -47,6 +47,63 @@
 
   // ---- Dove inserire ogni voce -------------------------------------------------------------
   function norm(s) { return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  // Stesso confronto dei nomi usato dal portale: senza accenti, maiuscole, apostrofi e punteggiatura
+  function dishKey(s) {
+    return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^[.\s]+/, '')
+      .toLowerCase().replace(/['\u2019`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  function itName(node) {
+    var h = node.querySelector('.item-name');
+    return h ? (h.getAttribute('data-it') || h.textContent) : '';
+  }
+
+  // Piatti tolti dal portale: si nascondono (anche i vini).
+  function hideDishes(hidden) {
+    var n = 0;
+    Object.keys(hidden || {}).forEach(function (id) {
+      var section = document.getElementById(id);
+      if (!section) return;
+      var keys = (hidden[id] || []).map(dishKey);
+      var nodes = section.querySelectorAll('.menu-item:not(.live-item), .wine-item');
+      Array.prototype.forEach.call(nodes, function (node) {
+        if (keys.indexOf(dishKey(itName(node))) >= 0 && !node.hasAttribute('data-live-hidden')) {
+          node.setAttribute('data-live-hidden', '1');
+          node.style.display = 'none';
+          n++;
+        }
+      });
+    });
+    return n;
+  }
+
+  // Prezzo della cassa sui piatti scritti nella pagina, solo se il prezzo è un importo unico ("10€", "4.50€"):
+  // le voci con più prezzi (es. "4€/5€") e i vini con calice e bottiglia restano com'erano.
+  var SINGLE_PRICE = /^\d+([.,]\d{1,2})?€$/;
+  function applyPrices(prices) {
+    var n = 0;
+    Object.keys(prices || {}).forEach(function (id) {
+      var section = document.getElementById(id);
+      if (!section) return;
+      var byKey = {};
+      Object.keys(prices[id]).forEach(function (name) { byKey[dishKey(name)] = prices[id][name]; });
+      var nodes = section.querySelectorAll('.menu-item:not(.live-item)');
+      Array.prototype.forEach.call(nodes, function (node) {
+        var el = node.querySelector('.item-price');
+        var v = byKey[dishKey(itName(node))];
+        if (!el || typeof v !== 'number' || !isFinite(v) || !SINGLE_PRICE.test(el.textContent.trim())) return;
+        var text = priceText(v);
+        if (el.textContent.trim() !== text) { el.textContent = text; n++; }
+      });
+    });
+    return n;
+  }
+
+  // Solo l'ultima voce visibile della sezione non ha il bordo.
+  function fixBorders(section) {
+    var all = Array.prototype.filter.call(section.querySelectorAll('.menu-item'), function (m) { return m.style.display !== 'none'; });
+    Array.prototype.forEach.call(section.querySelectorAll('.menu-item'), function (m) { m.classList.remove('no-border'); });
+    if (all.length) all[all.length - 1].classList.add('no-border');
+  }
 
   // Il piatto già presente nel sito, cercato per nome italiano.
   function findExisting(section, name) {
@@ -140,7 +197,11 @@
   }
 
   function render(feed) {
-    if (!feed || !feed.categories) return;
+    if (!feed) return;
+    var hiddenCount = hideDishes(feed.hiddenSiteDishes);
+    applyPrices(feed.siteDishPrices);
+    if (hiddenCount) Array.prototype.forEach.call(document.querySelectorAll('.menu-section'), fixBorders);
+    if (!feed.categories) return;
     labels = feed.labels || {};
     var added = 0;
     var states = {};
@@ -154,6 +215,11 @@
 
       cat.products.forEach(function (p) {
         if (document.querySelector('[data-live-id="' + p.id + '"]')) return;
+        // già scritto nella pagina: non si mostra due volte
+        var dup = Array.prototype.some.call(section.querySelectorAll('.menu-item:not(.live-item), .wine-item'), function (node) {
+          return dishKey(itName(node)) === dishKey(p.name);
+        });
+        if (dup) return;
 
         // Allergeni: il sito li disegna cercando il nome italiano del piatto nel suo elenco.
         // Non sovrascriviamo piatti già presenti con lo stesso nome.
@@ -169,12 +235,7 @@
         added++;
       });
 
-      if (fresh.length) {
-        // Solo l'ultima voce della sezione non ha il bordo: lo rimettiamo sull'ultima voce, qualunque sia.
-        var all = section.querySelectorAll('.menu-item');
-        Array.prototype.forEach.call(all, function (m) { m.classList.remove('no-border'); });
-        if (all.length) all[all.length - 1].classList.add('no-border');
-      }
+      if (fresh.length) fixBorders(section);
     });
 
     if (added) {
