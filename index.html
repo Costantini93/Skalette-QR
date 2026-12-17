@@ -72,9 +72,23 @@
         <header>
             <div id="logo-container">
                 <a href="index.html">
-                    <img src="logo.png" alt="Logo Skalette Bistrò" id="restaurant-logo">
+                    <video id="logo-animation" autoplay muted playsinline preload="auto">
+                        <source src="skalette-logo-animazione.mp4" type="video/mp4">
+                    </video>
+                    <img src="logo.png" alt="Logo Skalette Bistrò" id="restaurant-logo" style="display:none;">
                 </a>
             </div>
+            <script>
+                (function () {
+                    var v = document.getElementById('logo-animation');
+                    var img = document.getElementById('restaurant-logo');
+                    if (!v) return;
+                    v.addEventListener('ended', function () {
+                        v.style.display = 'none';
+                        img.style.display = 'block';
+                    });
+                })();
+            </script>
 
 
             <p class="welcome-message translatable" data-it="Benvenuto da Skalette Bistrò! " data-pt="Bem-vindo ao Skalette Bistro! "
