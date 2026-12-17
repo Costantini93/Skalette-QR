@@ -179,39 +179,13 @@ header {
 }
 
 
+/* Il WebP ha già l'anello oro e la trasparenza incorporati: nessun bordo,
+   sfondo o ombra aggiunti via CSS. */
 #restaurant-logo {
     display: block;
     width: 120px;
     height: 120px;
     margin: 0 auto;
-    border-radius: 50%;
-    object-fit: cover;
-}
-
-/* Il vecchio logo statico non ha l'anello oro incorporato nell'immagine: lo disegna il CSS */
-#restaurant-logo {
-    border: 2px solid var(--primary-gold);
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
-}
-
-/* Il video ha già il bordo oro incorporato, ma con un margine bianco prima del bordo del fotogramma:
-   il wrapper ritaglia a cerchio (stesso diametro del vecchio logo) e il video viene ingrandito
-   del 7,8% (misurato sul fotogramma sorgente) perché l'anello oro arrivi esattamente al bordo del ritaglio. */
-#logo-animation-wrap {
-    width: 120px;
-    height: 120px;
-    margin: 0 auto;
-    border-radius: 50%;
-    overflow: hidden;
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
-}
-
-#logo-animation {
-    display: block;
-    width: 120px;
-    height: 120px;
-    object-fit: cover;
-    transform: scale(1.078);
 }
 
 
