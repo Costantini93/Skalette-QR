@@ -83,7 +83,9 @@
                     var v = document.getElementById('logo-animation');
                     var img = document.getElementById('restaurant-logo');
                     if (!v) return;
-                    v.addEventListener('ended', function () {
+                    // Il video resta fermo sull'ultimo fotogramma a fine riproduzione.
+                    // L'immagine statica compare solo se il video non riesce a caricarsi/riprodursi.
+                    v.addEventListener('error', function () {
                         v.style.display = 'none';
                         img.style.display = 'block';
                     });
